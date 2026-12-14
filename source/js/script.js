@@ -1,142 +1,135 @@
 window.addEventListener("DOMContentLoaded", function() {
-  const html            = document.querySelector("html");
-  const navBtn          = document.querySelector(".navbar-btn");
-  const navList         = document.querySelector(".navbar-list");
-  const backToTopFixed  = document.querySelector(".back-to-top-fixed");
-  let lastTop           = 0;
-  let lastRefreshTime   = 0;
-  let frameCount        = 0;
-  let refreshRate       = 0;
-  let theme             = window.localStorage.getItem('theme') || '';
+  const html = document.documentElement;
+  const navBtn = document.querySelector(".navbar-btn");
+  const navList = document.querySelector(".navbar-list");
+  const backToTopFixed = document.querySelector(".back-to-top-fixed");
 
-  theme && html.classList.add(theme)
+  let storedTheme = "";
+  try {
+    storedTheme = window.localStorage.getItem("theme") || "";
+  } catch (error) {
+    // Storage can be unavailable in private or restricted browsing contexts.
+  }
 
+  if (storedTheme === "theme-light" || storedTheme === "theme-dark") {
+    html.classList.add(storedTheme);
+  }
 
-  /**
-   * 初始化刷新率估计
-   */
-  const estimateRefreshRate = () => {
-      const currentTime = performance.now();
-      if (currentTime - lastRefreshTime >= 1000) { // fps
-          refreshRate = frameCount;
-          frameCount = 0;
-          lastRefreshTime = currentTime;
-      } else {
-          frameCount++;
+  const setTheme = (theme) => {
+    html.classList.remove("theme-light", "theme-dark");
+    if (theme) html.classList.add(theme);
+
+    try {
+      window.localStorage.setItem("theme", theme);
+    } catch (error) {
+      // Keep the current page usable even when the preference cannot be saved.
+    }
+  };
+
+  [
+    ["#theme-light", "theme-light"],
+    ["#theme-dark", "theme-dark"],
+    ["#theme-auto", ""]
+  ].forEach(([selector, theme]) => {
+    const button = document.querySelector(selector);
+    if (button) button.addEventListener("click", () => setTheme(theme));
+  });
+
+  if (navBtn && navList) {
+    const setMobileNavOpen = (isOpen) => {
+      html.classList.toggle("show-mobile-nav", isOpen);
+      navBtn.classList.toggle("active", isOpen);
+      navBtn.setAttribute("aria-expanded", String(isOpen));
+    };
+
+    navBtn.addEventListener("click", () => {
+      setMobileNavOpen(!html.classList.contains("show-mobile-nav"));
+    });
+
+    navList.addEventListener("click", (event) => {
+      const link = event.target && typeof event.target.closest === "function"
+        ? event.target.closest("a")
+        : null;
+
+      if (link && navList.contains(link) && html.classList.contains("show-mobile-nav")) {
+        setMobileNavOpen(false);
       }
-      requestAnimationFrame(estimateRefreshRate);
-  }
-  
-  estimateRefreshRate();
+    });
 
-  const goScrollTop = () => {
-    let currentTop = getScrollTop()
-    let speed = Math.floor(-currentTop / (refreshRate / 6))
-    if (currentTop > lastTop + 0.5 || currentTop < lastTop - 0.5 ) {
-      // interrupt the animation
-      return lastTop = 0
-    }
-    let distance = currentTop + speed;
-    lastTop = distance;
-    document.documentElement.scrollTop = distance;
-    distance > 0 && window.requestAnimationFrame(goScrollTop)
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && html.classList.contains("show-mobile-nav")) {
+        setMobileNavOpen(false);
+        navBtn.focus();
+      }
+    });
   }
 
-  const toggleBackToTopBtn = (top) => {
-    top = top || getScrollTop()
-    if (top >= 100) {
-      backToTopFixed.classList.add("show")
-    } else {
-      backToTopFixed.classList.remove("show")
-    }
+  const getScrollTop = () => window.pageYOffset
+    || html.scrollTop
+    || (document.body && document.body.scrollTop)
+    || 0;
+
+  const toggleBackToTopBtn = () => {
+    if (!backToTopFixed) return;
+    backToTopFixed.classList.toggle("show", getScrollTop() >= 100);
+  };
+
+  toggleBackToTopBtn();
+
+  if (backToTopFixed) {
+    backToTopFixed.addEventListener("click", () => {
+      const prefersReducedMotion = typeof window.matchMedia === "function"
+        && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      if (typeof window.scrollTo === "function" && "scrollBehavior" in html.style) {
+        window.scrollTo({ top: 0, behavior: prefersReducedMotion ? "auto" : "smooth" });
+      } else {
+        html.scrollTop = 0;
+        if (document.body) document.body.scrollTop = 0;
+      }
+    });
   }
 
-  toggleBackToTopBtn()
-
-  // theme light click
-  document.querySelector('#theme-light').addEventListener('click', function () {
-    html.classList.remove('theme-dark')
-    html.classList.add('theme-light')
-    window.localStorage.setItem('theme', 'theme-light')
-  })
-
-  // theme dark click
-  document.querySelector('#theme-dark').addEventListener('click', function () {
-    html.classList.remove('theme-light')
-    html.classList.add('theme-dark')
-    window.localStorage.setItem('theme', 'theme-dark')
-  })
-
-  // theme auto click
-  document.querySelector('#theme-auto').addEventListener('click', function() {
-    html.classList.remove('theme-light')
-    html.classList.remove('theme-dark')
-    window.localStorage.setItem('theme', '')
-  })
-
-  // mobile nav click
-  navBtn.addEventListener("click", function () {
-    html.classList.toggle("show-mobile-nav");
-    this.classList.toggle("active");
-  });
-
-  // mobile nav link click
-  navList.addEventListener("click", function (e) {
-    if (e.target.nodeName == "A" && html.classList.contains("show-mobile-nav")) {
-      navBtn.click()
-    }
-  })
-
-  // click back to top
-  backToTopFixed.addEventListener("click", function () {
-    lastTop = getScrollTop()
-    goScrollTop()
-  });
-
-  window.addEventListener("scroll", function () {
-    toggleBackToTopBtn()
-  }, { passive: true });
-
-  /** handle lazy bg iamge */
+  window.addEventListener("scroll", toggleBackToTopBtn, { passive: true });
   handleLazyBG();
 });
 
-/**
- * 获取当前滚动条距离顶部高度
- *
- * @returns 距离高度
- */
-function getScrollTop () {
-  return window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop;
+function querySelectorArrs(selector) {
+  return Array.from(document.querySelectorAll(selector));
 }
 
-function querySelectorArrs (selector) {
-  return Array.from(document.querySelectorAll(selector))
+function setLazyBackground(target) {
+  const image = target.dataset.img;
+  if (!image) return;
+
+  const escapedImage = String(image)
+    .replace(/\\/g, "\\\\")
+    .replace(/"/g, "\\\"")
+    .replace(/[\n\r\f]/g, " ");
+  target.style.backgroundImage = `url("${escapedImage}")`;
 }
 
+function handleLazyBG() {
+  const lazyBackgrounds = querySelectorArrs("[background-image-lazy]");
+  if (!lazyBackgrounds.length) return;
 
-function handleLazyBG () {
-  const lazyBackgrounds = querySelectorArrs('[background-image-lazy]')
-  let lazyBackgroundsCount = lazyBackgrounds.length
-  if (lazyBackgroundsCount > 0) {
-    let lazyBackgroundObserver = new IntersectionObserver(function(entries, observer) {
-      entries.forEach(function({ isIntersecting, target }) {
-        if (isIntersecting) {
-          let img = target.dataset.img
-          if (img) {
-            target.style.backgroundImage = `url(${img})`
-          }
-          lazyBackgroundObserver.unobserve(target)
-          lazyBackgroundsCount --
-        }
-        if (lazyBackgroundsCount <= 0) {
-          lazyBackgroundObserver.disconnect()
-        }
-      })
-    })
-
-    lazyBackgrounds.forEach(function(lazyBackground) {
-      lazyBackgroundObserver.observe(lazyBackground)
-    })
+  if (typeof window.IntersectionObserver !== "function") {
+    lazyBackgrounds.forEach(setLazyBackground);
+    return;
   }
+
+  let remaining = lazyBackgrounds.length;
+  const observer = new window.IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+
+      setLazyBackground(entry.target);
+      observer.unobserve(entry.target);
+      remaining -= 1;
+
+      if (remaining === 0) observer.disconnect();
+    });
+  });
+
+  lazyBackgrounds.forEach((element) => observer.observe(element));
 }

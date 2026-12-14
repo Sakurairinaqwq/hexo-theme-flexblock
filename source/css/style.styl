@@ -157,28 +157,47 @@ i, em, dfn {
 }
 
 .back-to-top-fixed {
+  display: flex
+  align-items: center
+  justify-content: center
   position: fixed
-  cursor: pointer
-  transition: opacity 0.3s ease, transform 0.3s ease
   z-index: 10
-  opacity: 0
   width: 60px
   height: 60px
   right: 40px
   bottom: 40px
   padding: 12px
+  border: 0
+  color: inherit
+  background: transparent
+  font: inherit
+  appearance: none
+  cursor: pointer
+  opacity: 0
+  visibility: hidden
   transform: translate3d(0, 100%, 0)
+  transition: opacity 0.3s ease, transform 0.3s ease, visibility 0s linear 0.3s
 
   &:hover .icon-back-to-top {
     fill: var(--theme-text-stress)
   }
 
+  &:focus-visible {
+    outline: 2px solid var(--theme-text-active)
+    outline-offset: 3px
+  }
+
   &.show {
     opacity: 1
+    visibility: visible
     transform: translate3d(0, 0, 0)
+    transition-delay: 0s
   }
 
   .icon-back-to-top {
+    display: block
+    width: 100%
+    height: 100%
     fill: var(--theme-text-low)
     transition: fill 0.3s ease
   }

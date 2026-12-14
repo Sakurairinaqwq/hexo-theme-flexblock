@@ -1,9 +1,6 @@
 # hexo-theme-flexblock
 
-![master version](https://img.shields.io/github/package-json/v/miiiku/hexo-theme-flexblock/master?label=master&color=bf00ff)
-![npm version](https://img.shields.io/npm/v/hexo-theme-flexblock?color=bc3433)
-![hexo version](https://img.shields.io/badge/hexo-5.0.0+-0e83cd)
-![license](https://img.shields.io/github/license/miiiku/hexo-theme-flexblock?color=1ab1ad)
+本主题基于原作者miiiku改进而来！感谢原作者！
 
 一个卡片类拟态风格的Hexo主题
 
@@ -11,11 +8,8 @@
 
 ![flex-block--post](./screenshots/flex-block--post.jpeg)
 
-### v2.0已发布，重构部分代码。如需要查看v1.0的代码请访问:[v1.0](https://github.com/miiiku/hexo-theme-flexblock/tree/v1.0)
+### v3.0已发布，重构部分代码。如需要查看v2.0的代码请访问:[v1.0](https://github.com/miiiku/hexo-theme-flexblock/tree/v2.0)
 
-## Example Site
-
-**[DEMO](https://kyori.xyz)**
 
 ## Document
 
@@ -60,3 +54,9 @@ npm install hexo-theme-flexblock
 ### 应用主题
 
 编辑你的 Hexo 项目目录下的 `_config.yml` 文件，找到**theme**并设置值为 `flexblock`
+
+## Waline 评论系统
+
+主题默认选择 Waline。使用前请先部署 Waline 服务端，并在主题配置中填写 `comments.waline.serverURL`；需要启用评论时，将 `comments.enable` 设为 `true`。旧版 Valine 的 `appId`、`appKey` 等配置不再使用。可通过 `comments.waline.pageview` 控制文章浏览量统计，并通过 `comments.waline.bilibiliEmoji` 启用 Bilibili 表情。
+
+Waline 部署及配置说明请参考 [Waline 官方文档](https://waline.js.org/)。

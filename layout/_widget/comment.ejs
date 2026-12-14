@@ -1,60 +1,63 @@
 <%
-  var useComments = theme.comments.use
-  var valine = theme.comments.valine
-  var disqus = theme.comments.disqus
-  var show_comments = post.comments
+  var useComments = theme.comments.use;
+  var waline = theme.comments.waline || {};
+  var disqus = theme.comments.disqus || {};
+  var show_comments = post.comments;
   if (show_comments === undefined) {
-    show_comments = theme.comments.enable
+    show_comments = theme.comments.enable;
   }
+
+  var walineEnabled = useComments === 'waline' && Boolean(waline.serverURL);
+  var showPageviews = theme.comments.enable && walineEnabled && Boolean(waline.pageview);
+  var initWaline = walineEnabled && (show_comments || showPageviews);
+  var cdnHost = theme.jsdelivr_mirror || 'cdn.jsdelivr.net';
+  var walineClientUrl = `https://${cdnHost}/npm/@waline/client@3.16.3/dist/waline.js`;
+  var walineEmojiUrl = `https://${cdnHost}/npm/@waline/emojis@1.4.0/bilibili`;
+  var safeJson = (value) => JSON.stringify(value)
+    .replace(/</g, '\\u003c')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+  var walineOptions = {
+    el: show_comments ? '#waline_thread' : null,
+    serverURL: waline.serverURL,
+    lang: waline.lang || 'zh-CN',
+    dark: 'html.theme-dark',
+    pageSize: Number(waline.pageSize) || 10,
+    meta: Array.isArray(waline.meta) ? waline.meta : [],
+    requiredMeta: Array.isArray(waline.requiredMeta) ? waline.requiredMeta : [],
+    pageview: Boolean(showPageviews),
+    locale: waline.placeholder ? { placeholder: waline.placeholder } : undefined,
+    emoji: waline.bilibiliEmoji ? [walineEmojiUrl] : false
+  };
 %>
 
-<% if (show_comments) { %>
-  <%# valine 评论 %>
-  <% if (useComments === 'valine' && valine.appId && valine.appKey) { %>
-    <div class="valine-container comments-container content-padding--primary soft-size--large soft-style--box">
-      <div id="valine_thread" class="valine-thread"></div>
+<% if (initWaline) { %>
+  <% if (show_comments) { %>
+    <div class="waline-container comments-container content-padding--primary soft-size--large soft-style--box">
+      <div id="waline_thread" class="waline-thread"></div>
     </div>
-    <script type="text/javascript" src="https://<%= theme.jsdelivr_mirror || 'cdn.jsdelivr.net' %>/npm/leancloud-storage@3.15.0/dist/av-min.min.js"></script>
-    <script type="text/javascript" src="https://<%= theme.jsdelivr_mirror || 'cdn.jsdelivr.net' %>/npm/valine/dist/Valine.min.js"></script>
-    <script type="text/javascript">
-      new Valine({
-        el: "#valine_thread",
-        appId: "<%= valine.appId %>",
-        appKey: "<%= valine.appKey %>",
-        placeholder: "<%= valine.placeholder %>",
-        avatar: "<%= valine.avatar %>",
-        pageSize: <%= valine.pageSize %>,
-        lang: "<%= valine.lang %>",
-        visitor: <%= valine.visitor %>,
-        recordIP: <%= valine.recordIP %>,
-        enableQQ: <%= valine.enableQQ %>,
-        meta: <%- valine.meta %>,
-        requiredFields: <%- valine.requiredFields %>,
-        <% if (valine.bilibiliEmoji) { %>
-        <%- partial("../plug-in/bilibili-emoji") %>
-        <% } %>
-      });
-    </script>
   <% } %>
+  <script type="module">
+    const { init } = await import(<%- safeJson(walineClientUrl) %>);
+    init(<%- safeJson(walineOptions) %>);
+  </script>
+<% } %>
 
-  <%# disqus 评论 %>
-  <% if (useComments === 'disqus' && disqus.website) { %>
-    <div class="disqus-container comments-container content-padding--primary soft-size--large soft-style--box">
-      <p id="disqus_error" class="disqus-error" style="display: none;"><%= disqus.error %></p>
-      <div id="disqus_thread" class="disqus-thread"></div>
-    </div>
-    <script type="text/javascript">
-      (function() {
-        var d = document, s = d.createElement('script'), c = d.querySelector(".disqus-container");
-        if (!c) return;
-        s.src = 'https://<%= disqus.website %>.disqus.com/embed.js';
-        s.setAttribute('data-timestamp', +new Date());
-        s.onerror = () => {
-          document.querySelector("#disqus_error").style.display = "block";
-        }
-        (d.head || d.body).appendChild(s);
-      })();
-    </script>
-  <% } %>
-
+<% if (show_comments && useComments === 'disqus' && disqus.website) { %>
+  <div class="disqus-container comments-container content-padding--primary soft-size--large soft-style--box">
+    <p id="disqus_error" class="disqus-error" style="display: none;"><%= disqus.error %></p>
+    <div id="disqus_thread" class="disqus-thread"></div>
+  </div>
+  <script type="text/javascript">
+    (function() {
+      var d = document, s = d.createElement('script'), c = d.querySelector(".disqus-container");
+      if (!c) return;
+      s.src = 'https://<%= disqus.website %>.disqus.com/embed.js';
+      s.setAttribute('data-timestamp', +new Date());
+      s.onerror = () => {
+        document.querySelector("#disqus_error").style.display = "block";
+      };
+      (d.head || d.body).appendChild(s);
+    })();
+  </script>
 <% } %>
