@@ -4,17 +4,6 @@ window.addEventListener("DOMContentLoaded", function() {
   const navList = document.querySelector(".navbar-list");
   const backToTopFixed = document.querySelector(".back-to-top-fixed");
 
-  let storedTheme = "";
-  try {
-    storedTheme = window.localStorage.getItem("theme") || "";
-  } catch (error) {
-    // Storage can be unavailable in private or restricted browsing contexts.
-  }
-
-  if (storedTheme === "theme-light" || storedTheme === "theme-dark") {
-    html.classList.add(storedTheme);
-  }
-
   const setTheme = (theme) => {
     html.classList.remove("theme-light", "theme-dark");
     if (theme) html.classList.add(theme);
@@ -36,11 +25,19 @@ window.addEventListener("DOMContentLoaded", function() {
   });
 
   if (navBtn && navList) {
+    const isMobileViewport = () => typeof window.matchMedia === "function"
+      ? window.matchMedia("(max-width: 767px)").matches
+      : window.innerWidth <= 767;
+
     const setMobileNavOpen = (isOpen) => {
-      html.classList.toggle("show-mobile-nav", isOpen);
-      navBtn.classList.toggle("active", isOpen);
-      navBtn.setAttribute("aria-expanded", String(isOpen));
+      const shouldOpen = isOpen && isMobileViewport();
+      html.classList.toggle("show-mobile-nav", shouldOpen);
+      navBtn.classList.toggle("active", shouldOpen);
+      navBtn.setAttribute("aria-expanded", String(shouldOpen));
+      navList.setAttribute("aria-hidden", String(isMobileViewport() && !shouldOpen));
     };
+
+    setMobileNavOpen(false);
 
     navBtn.addEventListener("click", () => {
       setMobileNavOpen(!html.classList.contains("show-mobile-nav"));
@@ -62,6 +59,12 @@ window.addEventListener("DOMContentLoaded", function() {
         navBtn.focus();
       }
     });
+
+    window.addEventListener("resize", () => {
+      if (!isMobileViewport() && html.classList.contains("show-mobile-nav")) {
+        setMobileNavOpen(false);
+      }
+    }, { passive: true });
   }
 
   const getScrollTop = () => window.pageYOffset
@@ -102,11 +105,30 @@ function setLazyBackground(target) {
   const image = target.dataset.img;
   if (!image) return;
 
-  const escapedImage = String(image)
-    .replace(/\\/g, "\\\\")
-    .replace(/"/g, "\\\"")
-    .replace(/[\n\r\f]/g, " ");
-  target.style.backgroundImage = `url("${escapedImage}")`;
+  const applyImage = () => {
+    const escapedImage = String(image)
+      .replace(/\\/g, "\\\\")
+      .replace(/"/g, "\\\"")
+      .replace(/[\n\r\f]/g, " ");
+    target.style.backgroundImage = `url("${escapedImage}")`;
+    target.classList.add("background-image-loaded");
+  };
+
+  if (typeof window.Image !== "function") {
+    applyImage();
+    return;
+  }
+
+  const imageLoader = new window.Image();
+  imageLoader.decoding = "async";
+  imageLoader.onload = () => {
+    if (typeof imageLoader.decode === "function") {
+      imageLoader.decode().then(applyImage, applyImage);
+    } else {
+      applyImage();
+    }
+  };
+  imageLoader.src = image;
 }
 
 function handleLazyBG() {

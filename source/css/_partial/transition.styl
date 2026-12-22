@@ -1,0 +1,53 @@
+// Smooth same-origin navigations while preserving the browser's regular MPA
+// lifecycle and a normal page load in browsers without View Transitions.
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+
+  ::view-transition-old(root) {
+    animation: flexblock-page-exit var(--motion-duration-fast) ease-in both;
+  }
+
+  ::view-transition-new(root) {
+    animation: flexblock-page-enter var(--motion-duration-standard) var(--motion-easing-standard) both;
+  }
+}
+
+@keyframes flexblock-page-exit {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes flexblock-page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  ::view-transition-group(root),
+  ::view-transition-image-pair(root),
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none !important;
+  }
+}

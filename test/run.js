@@ -76,7 +76,7 @@ function createElement() {
   };
 }
 
-function loadBrowserScript({ selectors = {}, lazyBackgrounds = [], storage, scrollTop = 0, reducedMotion = false, intersectionObserver } = {}) {
+function loadBrowserScript({ selectors = {}, lazyBackgrounds = [], storage, scrollTop = 0, reducedMotion = false, intersectionObserver, viewportWidth = 1024, ImageConstructor } = {}) {
   const source = fs.readFileSync(path.join(__dirname, "../source/js/script.js"), "utf8");
   const html = createElement();
   html.scrollTop = 0;
@@ -95,15 +95,27 @@ function loadBrowserScript({ selectors = {}, lazyBackgrounds = [], storage, scro
     }
   };
 
+  // Simulate the theme bootstrap in layout/layout.ejs, which now runs in the head.
+  try {
+    const savedTheme = localStorage.getItem("theme");
+    if (savedTheme === "theme-light" || savedTheme === "theme-dark") {
+      html.classList.add(savedTheme);
+    }
+  } catch (error) {
+    // Storage can be unavailable in private or restricted browsing contexts.
+  }
+
   const window = {
+    innerWidth: viewportWidth,
     pageYOffset: scrollTop,
     localStorage,
     IntersectionObserver: intersectionObserver,
+    Image: ImageConstructor,
     addEventListener(type, listener) {
       windowListeners[type] = listener;
     },
-    matchMedia() {
-      return { matches: reducedMotion };
+    matchMedia(query) {
+      return { matches: query === "(max-width: 767px)" ? this.innerWidth <= 767 : reducedMotion };
     },
     scrollTo(options) {
       scrollCalls.push(options);
@@ -126,7 +138,7 @@ function loadBrowserScript({ selectors = {}, lazyBackgrounds = [], storage, scro
   vm.runInNewContext(source, { window, document });
   windowListeners.DOMContentLoaded();
 
-  return { html, body, window, documentListeners, scrollCalls };
+  return { html, body, window, windowListeners, documentListeners, scrollCalls };
 }
 
 test("escapes image URLs and captions", () => {
@@ -193,26 +205,47 @@ test("applies saved theme and persists user theme selection", () => {
   assert.equal(storage.value, "");
 });
 
-test("keeps the mobile menu state accessible and closes it on link or Escape", () => {
+test("keeps the mobile menu accessible and closes it on navigation or Escape", () => {
   const navButton = createElement();
   const navList = createElement();
   const { html, documentListeners } = loadBrowserScript({
-    selectors: { ".navbar-btn": navButton, ".navbar-list": navList }
+    selectors: { ".navbar-btn": navButton, ".navbar-list": navList },
+    viewportWidth: 390
   });
 
+  assert.equal(navList.attributes["aria-hidden"], "true");
   navButton.click();
   assert.equal(html.classList.contains("show-mobile-nav"), true);
   assert.equal(navButton.classList.contains("active"), true);
   assert.equal(navButton.attributes["aria-expanded"], "true");
+  assert.equal(navList.attributes["aria-hidden"], "false");
 
   navList.dispatch("click", { target: { closest: () => ({}) } });
   assert.equal(html.classList.contains("show-mobile-nav"), false);
   assert.equal(navButton.attributes["aria-expanded"], "false");
+  assert.equal(navList.attributes["aria-hidden"], "true");
 
   navButton.click();
   documentListeners.keydown({ key: "Escape" });
   assert.equal(html.classList.contains("show-mobile-nav"), false);
   assert.equal(navButton.focused, true);
+});
+
+test("cleans up an open mobile menu when the viewport crosses to desktop", () => {
+  const navButton = createElement();
+  const navList = createElement();
+  const { html, window, windowListeners } = loadBrowserScript({
+    selectors: { ".navbar-btn": navButton, ".navbar-list": navList },
+    viewportWidth: 390
+  });
+
+  navButton.click();
+  window.innerWidth = 1024;
+  windowListeners.resize();
+
+  assert.equal(html.classList.contains("show-mobile-nav"), false);
+  assert.equal(navButton.attributes["aria-expanded"], "false");
+  assert.equal(navList.attributes["aria-hidden"], "false");
 });
 
 test("uses smooth scrolling unless reduced motion is preferred", () => {
@@ -242,6 +275,34 @@ test("loads lazy backgrounds without IntersectionObserver", () => {
   lazy.dataset.img = "https://example.test/a\"b.png";
   loadBrowserScript({ lazyBackgrounds: [lazy] });
   assert.equal(lazy.style.backgroundImage, 'url("https://example.test/a\\"b.png")');
+  assert.equal(lazy.classList.contains("background-image-loaded"), true);
+});
+
+test("waits for visible cover images to decode before revealing them", async () => {
+  const lazy = createElement();
+  lazy.dataset.img = "https://example.test/photo.png";
+  let finishDecode;
+  const requestedImages = [];
+  function MockImage() {
+    this.decode = () => new Promise((resolve) => {
+      finishDecode = resolve;
+    });
+    requestedImages.push(this);
+  }
+  loadBrowserScript({
+    lazyBackgrounds: [lazy],
+    ImageConstructor: MockImage
+  });
+
+  assert.equal(requestedImages.length, 1);
+  assert.equal(requestedImages[0].decoding, "async");
+  assert.equal(lazy.style.backgroundImage, undefined);
+  requestedImages[0].onload();
+  finishDecode();
+  await Promise.resolve();
+
+  assert.equal(lazy.style.backgroundImage, 'url("https://example.test/photo.png")');
+  assert.equal(lazy.classList.contains("background-image-loaded"), true);
 });
 
 test("defers and disconnects lazy background observation", () => {
@@ -271,17 +332,24 @@ test("defers and disconnects lazy background observation", () => {
   assert.equal(disconnected, true);
 });
 
-let failed = false;
-for (const { name, run } of tests) {
-  try {
-    run();
-    console.log(`✓ ${name}`);
-  } catch (error) {
-    failed = true;
-    console.error(`✗ ${name}`);
-    console.error(error.stack || error);
+async function runTests() {
+  let failed = false;
+  for (const { name, run } of tests) {
+    try {
+      await run();
+      console.log(`✓ ${name}`);
+    } catch (error) {
+      failed = true;
+      console.error(`✗ ${name}`);
+      console.error(error.stack || error);
+    }
   }
+
+  if (failed) process.exitCode = 1;
+  else console.log(`\n${tests.length} tests passed.`);
 }
 
-if (failed) process.exitCode = 1;
-else console.log(`\n${tests.length} tests passed.`);
+runTests().catch((error) => {
+  console.error(error.stack || error);
+  process.exitCode = 1;
+});
